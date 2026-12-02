@@ -4,7 +4,7 @@ import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { ThemeSettings } from "../stores/themeStore";
 import { cardStyle, fontFamily } from "../utils/theme";
 
-export type AppIconName = "plus" | "minus" | "chevronDown" | "chevronUp" | "chevronLeft" | "chevronRight" | "more" | "close" | "eye" | "eyeOff" | "settings" | "help" | "palette" | "download" | "upload" | "arrowUp" | "arrowUpRight" | "check" | "pencil" | "trash" | "clock" | "calendar" | "document" | "drive" | "github" | "board" | "overview" | "backlog" | "tasks";
+export type AppIconName = "plus" | "minus" | "chevronDown" | "chevronUp" | "chevronLeft" | "chevronRight" | "more" | "close" | "menu" | "user" | "eye" | "eyeOff" | "settings" | "help" | "palette" | "download" | "upload" | "arrowUp" | "arrowUpRight" | "check" | "pencil" | "trash" | "clock" | "calendar" | "document" | "drive" | "github" | "board" | "overview" | "backlog" | "tasks" | "cart" | "image";
 
 export function AppIcon({ name, size = 20, color, strokeWidth = 2.2 }: { name: AppIconName; size?: number; color: string; strokeWidth?: number }) {
   const common = { fill: "none" as const, stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -17,6 +17,8 @@ export function AppIcon({ name, size = 20, color, strokeWidth = 2.2 }: { name: A
     {name === "chevronRight" ? <Path d="m9 6 6 6-6 6" {...common} /> : null}
     {name === "more" ? <><Circle cx={5} cy={12} r={1.2} fill={color} /><Circle cx={12} cy={12} r={1.2} fill={color} /><Circle cx={19} cy={12} r={1.2} fill={color} /></> : null}
     {name === "close" ? <Path d="m6 6 12 12M18 6 6 18" {...common} /> : null}
+    {name === "menu" ? <Path d="M4 6h16M4 12h16M4 18h16" {...common} /> : null}
+    {name === "user" ? <><Circle cx={12} cy={8} r={3.2} {...common} /><Path d="M5 20a7 7 0 0 1 14 0" {...common} /></> : null}
     {name === "eye" ? <><Path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" {...common} /><Circle cx={12} cy={12} r={2.5} {...common} /></> : null}
     {name === "eyeOff" ? <><Path d="M3 3 21 21M10.6 6.2A10.6 10.6 0 0 1 12 6c6.1 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.7M6.2 6.3C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c1.1 0 2.1-.2 3-.5" {...common} /><Path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" {...common} /></> : null}
     {name === "settings" ? <><Path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" {...common} /><Path d="m19.4 13.5 1.1.8-1.2 2.1-1.3-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.4h-2.5l-.3-1.4a7.8 7.8 0 0 1-1.5-.9l-1.3.5-1.2-2.1 1.1-.8a7.1 7.1 0 0 1 0-1.8l-1.1-.8 1.2-2.1 1.3.5a7.8 7.8 0 0 1 1.5-.9l.3-1.4h2.5l.2 1.4a7.8 7.8 0 0 1 1.5.9l1.3-.5 1.2 2.1-1.1.8a7.1 7.1 0 0 1 0 1.8Z" transform="translate(-1.5 -2)" {...common} /></> : null}
@@ -38,6 +40,8 @@ export function AppIcon({ name, size = 20, color, strokeWidth = 2.2 }: { name: A
     {name === "overview" ? <Path d="M3 4v16h18M7 14l4-4 4 3 5-7" {...common} /> : null}
     {name === "backlog" ? <Path d="M5 5h14M5 10h14M5 15h9M5 20h9" {...common} /> : null}
     {name === "tasks" ? <Path d="m4 6 1.5 1.5L8 5m3 1h9M4 12l1.5 1.5L8 11m3 1h9M4 18l1.5 1.5L8 17m3 1h9" {...common} /> : null}
+    {name === "cart" ? <><Path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L21 9H6" {...common} /><Circle cx={10} cy={20} r={1} fill={color} /><Circle cx={18} cy={20} r={1} fill={color} /></> : null}
+    {name === "image" ? <><Rect x={3} y={4} width={18} height={16} rx={2} {...common}/><Circle cx={8.5} cy={9} r={1.5} {...common}/><Path d="m4 17 5-5 3 3 3-4 5 6" {...common}/></> : null}
   </Svg>;
 }
 

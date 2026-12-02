@@ -2,6 +2,9 @@ import React from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import useTodoStore from '../stores/todoStore';
+import useShoppingStore from '../stores/shoppingStore';
+import useAssigneeStore from '../stores/assigneeStore';
+import { useUserProfile } from '../hooks/useUserProfile';
 import { Project, ProjectStatus } from '../stores/nativeProjectStore';
 import { ThemeSettings } from '../stores/themeStore';
 import { columns } from '../constants/app';
@@ -11,15 +14,25 @@ export function OverviewScreen({
   projects,
   theme,
   onOpenBoard,
-  onOpen
+  onOpen,
+  onOpenTasks,
+  onOpenShopping,
+  onOpenAssignees
 }: {
   projects: Project[];
   theme: ThemeSettings;
   onOpenBoard: () => void;
   onOpen: (id: number) => void;
+  onOpenTasks: () => void;
+  onOpenShopping: () => void;
+  onOpenAssignees: () => void;
 }) {
   const todoLists = useTodoStore((state) => state.lists);
   const todos = useTodoStore((state) => state.todos);
+  const shoppingLists = useShoppingStore((state) => state.lists);
+  const shoppingItems = useShoppingStore((state) => state.items);
+  const assignees = useAssigneeStore((state) => state.assignees);
+  const profile = useUserProfile();
   const count = (status: ProjectStatus) =>
     projects.filter((project) => (project.status ?? 'unstarted') === status).length;
   const active = count('progress') + count('continuous');
@@ -27,6 +40,13 @@ export function OverviewScreen({
   const completion = projects.length ? Math.round((finished / projects.length) * 100) : 0;
   const completedTodos = todos.filter((todo) => todo.done).length;
   const pendingTodos = todos.length - completedTodos;
+  const shoppingTotal = shoppingItems.reduce((total, item) => total + item.price, 0);
+  const pendingShoppingItems = shoppingItems.filter((item) => !item.checked).length;
+  const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const assignedProjects = assignees.map((person) => {
+    const displayName = person.isSelf ? `${profile.name.trim() || 'Meu perfil'} (Você)` : person.name;
+    return { id: person.id, name: displayName, count: projects.filter((project) => project.owner === displayName).length };
+  });
   const stats = [
     { label: 'Total de projetos', value: projects.length, icon: 'board' as const },
     { label: 'Em andamento', value: active, icon: 'clock' as const },
@@ -39,7 +59,7 @@ export function OverviewScreen({
           <Eyebrow theme={theme}>RESUMO DO ESPAÇO</Eyebrow>
           <Title theme={theme}>Visão geral</Title>
           <Body numberOfLines={1} theme={theme}>
-            Acompanhe o andamento dos seus projetos em um só lugar.
+            Projetos, tarefas, compras e responsáveis reunidos em um só lugar.
           </Body>
         </View>
         <LinkText theme={theme} icon="arrowUpRight" onPress={onOpenBoard}>
@@ -104,9 +124,9 @@ export function OverviewScreen({
         </View>
       </Panel>
       <Panel theme={theme}>
-        <View className="mb-3">
-          <SectionTitle theme={theme}>Listas de tarefas</SectionTitle>
-          <Body theme={theme}>Resumo das suas listas e tarefas.</Body>
+        <View className="mb-3 flex-row items-center justify-between">
+          <View><SectionTitle theme={theme}>Listas de tarefas</SectionTitle><Body theme={theme}>Resumo das suas listas e tarefas.</Body></View>
+          <LinkText theme={theme} icon="arrowUpRight" onPress={onOpenTasks}>Abrir tarefas</LinkText>
         </View>
         <View className="mb-3 flex-row gap-2">
           {[
@@ -158,6 +178,19 @@ export function OverviewScreen({
             {completedTodos} tarefas concluídas · {pendingTodos} pendentes
           </Small>
         </View>
+      </Panel>
+      <Panel theme={theme}>
+        <View className="mb-3 flex-row items-center justify-between"><View><SectionTitle theme={theme}>Compras</SectionTitle><Body theme={theme}>Resumo das suas listas de compras.</Body></View><LinkText theme={theme} icon="arrowUpRight" onPress={onOpenShopping}>Abrir compras</LinkText></View>
+        <View className="mb-3 flex-row gap-2">
+          {[{ label: 'Listas', value: shoppingLists.length }, { label: 'Produtos pendentes', value: pendingShoppingItems }].map((item) => <View key={item.label} className="flex-1 p-3" style={cardStyle(theme)}><Small theme={theme}>{item.label}</Small><Text style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="mt-1 text-lg font-black">{item.value}</Text></View>)}
+        </View>
+        <View className="flex-row items-center justify-between"><Text style={{ color: theme.muted, fontFamily: fontFamily(theme.font) }} className="text-xs">Total previsto</Text><Text style={{ color: theme.primary, fontFamily: fontFamily(theme.font) }} className="text-base font-black">{currency.format(shoppingTotal)}</Text></View>
+        {shoppingLists.slice(0, 4).map((list) => { const listItems = shoppingItems.filter((item) => item.listId === list.id); const listTotal = listItems.reduce((total, item) => total + item.price, 0); return <View key={list.id} className="mt-2 flex-row items-center justify-between border-t pt-2" style={{ borderColor: theme.border, borderTopWidth: theme.borderWidth }}><Text numberOfLines={1} style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="flex-1 text-[10px] font-semibold">{list.name} · {listItems.length} {listItems.length === 1 ? 'produto' : 'produtos'}</Text><Text style={{ color: theme.muted, fontFamily: fontFamily(theme.font) }} className="ml-2 text-[10px]">{currency.format(listTotal)}</Text></View>; })}
+      </Panel>
+      <Panel theme={theme}>
+        <View className="mb-3 flex-row items-center justify-between"><View><SectionTitle theme={theme}>Responsáveis</SectionTitle><Body theme={theme}>Projetos atribuídos à equipe.</Body></View><LinkText theme={theme} icon="arrowUpRight" onPress={onOpenAssignees}>Gerenciar</LinkText></View>
+        <View className="mb-2 flex-row gap-2"><View className="flex-1 p-3" style={cardStyle(theme)}><Small theme={theme}>Pessoas</Small><Text style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="mt-1 text-lg font-black">{assignees.length}</Text></View><View className="flex-1 p-3" style={cardStyle(theme)}><Small theme={theme}>Sem responsável</Small><Text style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="mt-1 text-lg font-black">{projects.filter((project) => !project.owner).length}</Text></View></View>
+        {assignedProjects.map((person) => <View key={person.id} className="flex-row items-center border-b py-2" style={{ borderColor: theme.border, borderBottomWidth: theme.borderWidth }}><View className="mr-2 h-7 w-7 items-center justify-center rounded-full" style={{ backgroundColor: theme.raised }}><AppIcon name="user" size={14} color={theme.primary}/></View><Text numberOfLines={1} style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="flex-1 text-xs font-semibold">{person.name}</Text><Text style={{ color: theme.muted, fontFamily: fontFamily(theme.font) }} className="text-[10px]">{person.count} {person.count === 1 ? 'projeto' : 'projetos'}</Text></View>)}
       </Panel>
       <Panel theme={theme}>
         <SectionTitle theme={theme}>Projetos por status</SectionTitle>

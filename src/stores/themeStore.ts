@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface ThemeSettings {
+  statusBarStyle: 'light' | 'dark';
   primary: string;
   background: string;
   surface: string;
@@ -20,21 +21,32 @@ export interface ThemeSettings {
 }
 
 export const defaultTheme: ThemeSettings = {
-  primary: '#a77ec3',
-  background: '#17131d',
-  surface: '#1e1826',
-  raised: '#33263f',
-  text: '#eadcf5',
-  muted: '#b59bc9',
-  border: '#76568f',
-  danger: '#d26f83',
-  success: '#61b58a',
-  warning: '#d7ad58',
-  info: '#7da5da',
-  borderRadius: 0,
-  borderWidth: 2,
-  font: 'monospace'
+  statusBarStyle: 'light',
+  primary: '#9B84E8',
+  background: '#14121B',
+  surface: '#1D1A27',
+  raised: '#2B2638',
+  text: '#F2EFFA',
+  muted: '#B3ADC5',
+  border: '#514966',
+  danger: '#E47783',
+  success: '#67C49A',
+  warning: '#E5B95F',
+  info: '#72BDE5',
+  borderRadius: 10,
+  borderWidth: 1,
+  font: 'Inter'
 };
+
+function statusBarStyleFor(background: string): 'light' | 'dark' {
+  const value = background.replace('#', '');
+  if (!/^[0-9a-f]{3}$|^[0-9a-f]{6}$/i.test(value)) return 'light';
+  const full = value.length === 3 ? value.split('').map((part) => part + part).join('') : value;
+  const red = Number.parseInt(full.slice(0, 2), 16);
+  const green = Number.parseInt(full.slice(2, 4), 16);
+  const blue = Number.parseInt(full.slice(4, 6), 16);
+  return (red * 0.299 + green * 0.587 + blue * 0.114) < 145 ? 'light' : 'dark';
+}
 
 export const themePresets: { id: string; name: string; settings: ThemeSettings }[] = [
   { id: 'mauve', name: 'Mauve clássico', settings: defaultTheme },
@@ -99,6 +111,27 @@ export const themePresets: { id: string; name: string; settings: ThemeSettings }
       success: '#62bd91',
       warning: '#dfb85d',
       info: '#66a8d6'
+    }
+  },
+  {
+    id: 'manrope',
+    name: 'Manrope',
+    settings: {
+      ...defaultTheme,
+      primary: '#6B8AF7',
+      background: '#111827',
+      surface: '#1B2536',
+      raised: '#29364B',
+      text: '#F1F5FC',
+      muted: '#A6B3C8',
+      border: '#465775',
+      danger: '#E87979',
+      success: '#63C49A',
+      warning: '#E7B95D',
+      info: '#66B7E8',
+      borderRadius: 10,
+      borderWidth: 1,
+      font: 'Manrope'
     }
   },
   {
@@ -327,6 +360,105 @@ export const themePresets: { id: string; name: string; settings: ThemeSettings }
     }
   },
   {
+    id: 'nord',
+    name: 'Nord',
+    settings: {
+      ...defaultTheme,
+      primary: '#88C0D0',
+      background: '#242933',
+      surface: '#2E3440',
+      raised: '#3B4252',
+      text: '#ECEFF4',
+      muted: '#B8C0CC',
+      border: '#4C566A',
+      danger: '#BF616A',
+      success: '#A3BE8C',
+      warning: '#EBCB8B',
+      info: '#81A1C1',
+      borderRadius: 12
+    }
+  },
+  {
+    id: 'rose-pine',
+    name: 'Rosé Pine',
+    settings: {
+      ...defaultTheme,
+      primary: '#C4A7E7',
+      background: '#191724',
+      surface: '#1F1D2E',
+      raised: '#26233A',
+      text: '#E0DEF4',
+      muted: '#908CAA',
+      border: '#524F67',
+      danger: '#EB6F92',
+      success: '#9CCFD8',
+      warning: '#F6C177',
+      info: '#C4A7E7',
+      borderRadius: 14,
+      font: 'Manrope'
+    }
+  },
+  {
+    id: 'cafe',
+    name: 'Café',
+    settings: {
+      ...defaultTheme,
+      primary: '#B8794D',
+      background: '#201914',
+      surface: '#2B211A',
+      raised: '#3A2C22',
+      text: '#F2E7D8',
+      muted: '#C6B19C',
+      border: '#6F5540',
+      danger: '#D87564',
+      success: '#8CAB78',
+      warning: '#D9AA67',
+      info: '#78A9B8',
+      borderRadius: 10,
+      font: 'Lato'
+    }
+  },
+  {
+    id: 'paper',
+    name: 'Papel',
+    settings: {
+      ...defaultTheme,
+      primary: '#4A6FA5',
+      background: '#F4F1E8',
+      surface: '#FFFDF8',
+      raised: '#EAE6DA',
+      text: '#252B33',
+      muted: '#626C77',
+      border: '#D0CABB',
+      danger: '#B84E54',
+      success: '#477A59',
+      warning: '#966616',
+      info: '#416D95',
+      borderRadius: 10,
+      font: 'Lato'
+    }
+  },
+  {
+    id: 'aurora',
+    name: 'Aurora',
+    settings: {
+      ...defaultTheme,
+      primary: '#57D6C5',
+      background: '#10191C',
+      surface: '#172528',
+      raised: '#203538',
+      text: '#E4F5F1',
+      muted: '#9CBAB4',
+      border: '#355B5C',
+      danger: '#F07C83',
+      success: '#71D6A1',
+      warning: '#E8C36A',
+      info: '#6BB9E8',
+      borderRadius: 12,
+      font: 'Nunito Sans'
+    }
+  },
+  {
     id: 'ms-dos',
     name: 'MS-DOS',
     settings: {
@@ -349,6 +481,25 @@ export const themePresets: { id: string; name: string; settings: ThemeSettings }
   }
 ];
 
+const presetFonts: Record<string, string> = {
+  ocean: 'DM Sans',
+  forest: 'Nunito Sans',
+  sunset: 'Lato',
+  dark: 'Manrope',
+  golden: 'Lato',
+  darkula: 'Montserrat',
+  omnidark: 'DM Sans',
+  'visual-studio': 'DM Sans',
+  'material-light': 'DM Sans',
+  'lavender-light': 'Nunito Sans',
+  'sage-light': 'Nunito Sans',
+  'sky-light': 'DM Sans'
+};
+for (const preset of themePresets) {
+  const font = presetFonts[preset.id];
+  preset.settings = { ...preset.settings, ...(font ? { font } : {}), statusBarStyle: statusBarStyleFor(preset.settings.background) };
+}
+
 interface ThemeStore {
   settings: ThemeSettings;
   saveSettings: (settings: ThemeSettings) => void;
@@ -364,8 +515,13 @@ const useThemeStore = create<ThemeStore>()(
     {
       name: 'projekan-theme',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 2,
-      partialize: (state) => ({ settings: state.settings })
+      version: 3,
+      partialize: (state) => ({ settings: state.settings }),
+      merge: (persistedState, currentState) => {
+        const persisted = persistedState as { settings?: Partial<ThemeSettings> } | undefined;
+        const settings = { ...currentState.settings, ...persisted?.settings };
+        return { ...currentState, settings: { ...settings, statusBarStyle: persisted?.settings?.statusBarStyle ?? statusBarStyleFor(settings.background) } };
+      }
     }
   )
 );

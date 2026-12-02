@@ -1,72 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Project, ProjectDraft, ProjectStatus } from '../../stores/nativeProjectStore';
 import { ThemeSettings } from '../../stores/themeStore';
 import { columns } from '../../constants/app';
-import { Action, AppIcon, Body, ChoiceRow, CloseButton, Eyebrow, Field } from '../../components/ui';
+import { Action, AppIcon, Body, CloseButton, Eyebrow, Field } from '../../components/ui';
 import { fontFamily, imageSource, inputDynamic } from '../../utils/theme';
 import { chooseImage } from '../../utils/media';
 import { ProjectModalWrapper } from './ProjectModalWrapper';
 import { DatePickerField } from '../DatePickerField';
-
-export function ImageField({
-  label,
-  value,
-  aspect,
-  theme,
-  onChange
-}: {
-  label: string;
-  value: string | number | null;
-  aspect: [number, number];
-  theme: ThemeSettings;
-  onChange: (value: string | number | null) => void;
-}) {
-  return (
-    <Field label={label} theme={theme}>
-      <View className="flex-row items-center gap-3">
-        {value ? (
-          <View
-            className="h-14 w-14 overflow-hidden"
-            style={{ borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}
-          >
-            <Image source={imageSource(value)} resizeMode="cover" className="h-full w-full" />
-          </View>
-        ) : (
-          <View
-            className="h-14 w-14 items-center justify-center"
-            style={{
-              backgroundColor: theme.raised,
-              borderColor: theme.border,
-              borderWidth: theme.borderWidth,
-              borderRadius: theme.borderRadius
-            }}
-          >
-            <Text style={{ color: theme.muted }} className="text-[9px]">
-              Sem imagem
-            </Text>
-          </View>
-        )}
-        <View className="flex-1 flex-row flex-wrap gap-2">
-          <Action
-            theme={theme}
-            onPress={async () => {
-              const uri = await chooseImage(aspect);
-              if (uri) onChange(uri);
-            }}
-          >
-            Escolher arquivo
-          </Action>
-          {value ? (
-            <Action theme={theme} secondary onPress={() => onChange(null)}>
-              Remover
-            </Action>
-          ) : null}
-        </View>
-      </View>
-    </Field>
-  );
-}
+import useAssigneeStore from '../../stores/assigneeStore';
+import { useUserProfile } from '../../hooks/useUserProfile';
 
 export function ProjectFormModal({
   visible,
@@ -86,6 +29,12 @@ export function ProjectFormModal({
   const [status, setStatus] = useState<ProjectStatus>(project?.status ?? 'unstarted');
   const [priority, setPriority] = useState<Project['priority']>(project?.priority ?? 'Média');
   const [owner, setOwner] = useState(project?.owner ?? '');
+  const [showAssigneeOptions, setShowAssigneeOptions] = useState(false);
+  const [showStatusOptions, setShowStatusOptions] = useState(false);
+  const [showPriorityOptions, setShowPriorityOptions] = useState(false);
+  const assignees = useAssigneeStore((state) => state.assignees);
+  const profile = useUserProfile();
+  const selfName = `${profile.name.trim() || 'Meu perfil'} (Você)`;
   const [dueDate, setDueDate] = useState(project?.dueDate ?? '');
   const [repositoryUrl, setRepositoryUrl] = useState(project?.repositoryUrl ?? '');
   const [softwareDocumentDesignUrl, setSoftwareDocumentDesignUrl] = useState(project?.softwareDocumentDesignUrl ?? '');
@@ -111,7 +60,6 @@ export function ProjectFormModal({
   return (
     <ProjectModalWrapper visible={visible} theme={theme} onClose={onClose}>
       <View className="p-5" style={{ flex: 1, flexShrink: 1 }}>
-        <View className="mb-3 h-1 w-10 self-center" style={{ backgroundColor: theme.border }} />
         <View className="mb-4 flex-row items-center justify-between">
           <View>
             <Eyebrow theme={theme}>{project ? 'EDITAR PROJETO' : 'NOVO ESPAÇO DE TRABALHO'}</Eyebrow>
@@ -145,30 +93,23 @@ export function ProjectFormModal({
               style={[field, { minHeight: 72, textAlignVertical: 'top' }]}
             />
           </Field>
-          <Field label="Status" theme={theme}>
-            <ChoiceRow
-              options={columns.map((column) => ({ key: column.key, label: column.label }))}
-              value={status}
-              onChange={(value) => setStatus(value as ProjectStatus)}
-              theme={theme}
-            />
-          </Field>
-          <Field label="Prioridade" theme={theme}>
-            <ChoiceRow
-              options={['Baixa', 'Média', 'Alta'].map((value) => ({ key: value, label: value }))}
-              value={priority}
-              onChange={(value) => setPriority(value as Project['priority'])}
-              theme={theme}
-            />
-          </Field>
+          <View className="flex-row gap-3">
+            <View className="min-w-0 flex-1"><Field label="Status" theme={theme}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Selecionar status" accessibilityState={{ expanded: showStatusOptions }} onPress={() => { setShowStatusOptions((open) => !open); setShowPriorityOptions(false); }} className="flex-row items-center justify-between px-2.5 py-3" style={{ backgroundColor: theme.raised, borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}><Text numberOfLines={1} style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="flex-1 text-[11px]">{columns.find((column) => column.key === status)?.label ?? status}</Text><AppIcon name={showStatusOptions ? 'chevronUp' : 'chevronDown'} size={15} color={theme.muted}/></Pressable>
+              {showStatusOptions ? <View className="mt-1 overflow-hidden border" style={{ backgroundColor: theme.surface, borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}>{columns.map((column) => <Pressable key={column.key} accessibilityRole="button" onPress={() => { setStatus(column.key); setShowStatusOptions(false); }} className="border-b px-2.5 py-2.5" style={{ borderColor: theme.border, borderBottomWidth: theme.borderWidth, backgroundColor: status === column.key ? theme.raised : theme.surface }}><Text numberOfLines={1} style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="text-[10px]">{column.label}</Text></Pressable>)}</View> : null}
+            </Field></View>
+            <View className="min-w-0 flex-1"><Field label="Prioridade" theme={theme}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Selecionar prioridade" accessibilityState={{ expanded: showPriorityOptions }} onPress={() => { setShowPriorityOptions((open) => !open); setShowStatusOptions(false); }} className="flex-row items-center justify-between px-2.5 py-3" style={{ backgroundColor: theme.raised, borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}><Text numberOfLines={1} style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="flex-1 text-[11px]">{priority}</Text><AppIcon name={showPriorityOptions ? 'chevronUp' : 'chevronDown'} size={15} color={theme.muted}/></Pressable>
+              {showPriorityOptions ? <View className="mt-1 overflow-hidden border" style={{ backgroundColor: theme.surface, borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}>{(['Baixa', 'Média', 'Alta'] as Project['priority'][]).map((value) => <Pressable key={value} accessibilityRole="button" onPress={() => { setPriority(value); setShowPriorityOptions(false); }} className="border-b px-2.5 py-2.5" style={{ borderColor: theme.border, borderBottomWidth: theme.borderWidth, backgroundColor: priority === value ? theme.raised : theme.surface }}><Text style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="text-[10px]">{value}</Text></Pressable>)}</View> : null}
+            </Field></View>
+          </View>
           <Field label="Responsável" theme={theme}>
-            <TextInput
-              value={owner}
-              onChangeText={setOwner}
-              placeholder="Nome"
-              placeholderTextColor={theme.muted}
-              style={field}
-            />
+            <Pressable accessibilityRole="button" accessibilityLabel="Selecionar responsável" accessibilityState={{ expanded: showAssigneeOptions }} onPress={() => setShowAssigneeOptions((open) => !open)} className="flex-row items-center justify-between px-3 py-3" style={{ backgroundColor: theme.raised, borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}>
+              <Text numberOfLines={1} style={{ color: owner ? theme.text : theme.muted, fontFamily: fontFamily(theme.font) }} className="flex-1 text-xs">{owner || 'Sem responsável'}</Text><AppIcon name={showAssigneeOptions ? 'chevronUp' : 'chevronDown'} size={16} color={theme.muted}/>
+            </Pressable>
+            {showAssigneeOptions ? <View className="mt-1 overflow-hidden border" style={{ backgroundColor: theme.surface, borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}>
+              {[{ id: 'none', label: 'Sem responsável', value: '' }, ...assignees.map((person) => ({ id: person.id, label: person.isSelf ? selfName : person.name, value: person.isSelf ? selfName : person.name }))].map((option) => <Pressable key={option.id} accessibilityRole="button" onPress={() => { setOwner(option.value); setShowAssigneeOptions(false); }} className="border-b px-3 py-3" style={{ borderColor: theme.border, borderBottomWidth: theme.borderWidth, backgroundColor: owner === option.value ? theme.raised : theme.surface }}><Text style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="text-xs">{option.label}</Text></Pressable>)}
+            </View> : null}
           </Field>
           <Field label="Data de entrega" theme={theme}>
             <DatePickerField value={dueDate} onChange={setDueDate} theme={theme} />
@@ -218,14 +159,24 @@ export function ProjectFormModal({
               />
             </View>
           </Field>
-          <ImageField label="Logo do projeto" value={logo} aspect={[1, 1]} theme={theme} onChange={setLogo} />
-          <ImageField
-            label="Imagem de capa"
-            value={backgroundImage}
-            aspect={[16, 9]}
-            theme={theme}
-            onChange={setBackgroundImage}
-          />
+          <Field label="Prévia do cartão" theme={theme}>
+            <View className="h-32 overflow-hidden border" style={{ backgroundColor: theme.raised, borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}>
+              {backgroundImage ? <Image source={imageSource(backgroundImage)} resizeMode="cover" className="absolute h-full w-full"/> : null}
+              <View className="flex-1 justify-between p-3" style={{ backgroundColor: backgroundImage ? 'rgba(8, 14, 18, 0.48)' : 'transparent' }}>
+                <View className="flex-row items-start justify-between">
+                  <Pressable accessibilityRole="button" accessibilityLabel="Selecionar logo" onPress={async () => { const uri = await chooseImage([1, 1]); if (uri) setLogo(uri); }} className="h-11 w-11 items-center justify-center overflow-hidden border" style={{ backgroundColor: backgroundImage ? 'rgba(255,255,255,0.2)' : theme.surface, borderColor: backgroundImage ? 'rgba(255,255,255,0.65)' : theme.border, borderWidth: 1, borderRadius: theme.borderRadius }}>
+                    {logo ? <Image source={imageSource(logo)} resizeMode="cover" className="h-full w-full"/> : <Text style={{ color: backgroundImage ? '#fff' : theme.primary }} className="text-base font-black">{name.trim().slice(0, 1).toUpperCase() || 'P'}</Text>}
+                  </Pressable>
+                  <View className="px-2.5 py-1.5" style={{ backgroundColor: backgroundImage ? 'rgba(0,0,0,0.48)' : theme.surface, borderRadius: theme.borderRadius }}><Text style={{ color: backgroundImage ? '#fff' : theme.muted, fontFamily: fontFamily(theme.font) }} className="text-[8px] font-bold">{columns.find((column) => column.key === status)?.label.toUpperCase()}</Text></View>
+                </View>
+                <View><Text numberOfLines={1} style={{ color: backgroundImage ? '#fff' : theme.text, fontFamily: fontFamily(theme.font) }} className="text-sm font-black">{name.trim() || 'Nome do projeto'}</Text><Text numberOfLines={1} style={{ color: backgroundImage ? 'rgba(255,255,255,0.82)' : theme.muted, fontFamily: fontFamily(theme.font) }} className="mt-1 text-[9px]">{description.trim() || 'A descrição do projeto aparecerá aqui.'}</Text></View>
+              </View>
+            </View>
+            <View className="mt-2 flex-row gap-2">
+              <View className="min-w-0 flex-1"><Action theme={theme} secondary onPress={async () => { const uri = await chooseImage([1, 1]); if (uri) setLogo(uri); }}>{logo ? 'Trocar logo' : 'Adicionar logo'}</Action>{logo ? <Pressable accessibilityRole="button" onPress={() => setLogo(null)} className="mt-1 self-center py-1"><Text style={{ color: theme.danger, fontFamily: fontFamily(theme.font) }} className="text-[9px] font-semibold">Remover</Text></Pressable> : null}</View>
+              <View className="min-w-0 flex-1"><Action theme={theme} secondary onPress={async () => { const uri = await chooseImage([16, 9]); if (uri) setBackgroundImage(uri); }}>{backgroundImage ? 'Trocar capa' : 'Adicionar capa'}</Action>{backgroundImage ? <Pressable accessibilityRole="button" onPress={() => setBackgroundImage(null)} className="mt-1 self-center py-1"><Text style={{ color: theme.danger, fontFamily: fontFamily(theme.font) }} className="text-[9px] font-semibold">Remover</Text></Pressable> : null}</View>
+            </View>
+          </Field>
           <Field label="Notas" theme={theme}>
             <TextInput
               multiline

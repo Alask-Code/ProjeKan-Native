@@ -27,6 +27,28 @@ interface TodoStore {
   clearAllTodos: () => void;
   importTodos: (lists: TodoList[], todos: TodoItem[]) => void;
 }
+
+function normalizeTodoData(lists: TodoList[], todos: TodoItem[]) {
+  const usedListIds = new Set<string>();
+  const normalizedLists = lists.length ? lists.map((list, index) => {
+    let id = typeof list.id === 'string' && list.id.length ? list.id : `list-${index}`;
+    const baseId = id;
+    let suffix = 1;
+    while (usedListIds.has(id)) id = `${baseId}-${suffix++}`;
+    usedListIds.add(id);
+    return { ...list, id };
+  }) : [{ id: 'default', name: 'Minha lista' }];
+  const usedTodoIds = new Set<number>();
+  let nextTodoId = todos.reduce((maximum, todo) => Number.isFinite(todo.id) ? Math.max(maximum, todo.id) : maximum, Date.now());
+  const normalizedTodos = todos.map((todo) => {
+    let id = Number.isFinite(todo.id) ? todo.id : ++nextTodoId;
+    if (usedTodoIds.has(id)) id = ++nextTodoId;
+    usedTodoIds.add(id);
+    return { ...todo, id, listId: todo.listId ?? 'default' };
+  });
+  return { lists: normalizedLists, todos: normalizedTodos };
+}
+
 const useTodoStore = create<TodoStore>()(
   persist(
     (set) => ({
@@ -50,7 +72,12 @@ const useTodoStore = create<TodoStore>()(
         };
       }),
       addTodo: (listId, text) =>
-        set((state) => ({ todos: [{ id: Date.now(), listId, text, done: false, createdAt: Date.now() }, ...state.todos] })),
+        set((state) => {
+          let id = Date.now();
+          while (state.todos.some((todo) => todo.id === id)) id += 1;
+          const createdAt = Date.now();
+          return { todos: [{ id, listId, text, done: false, createdAt }, ...state.todos] };
+        }),
       updateTodo: (id, text) => set((state) => ({ todos: state.todos.map((todo) => todo.id === id ? { ...todo, text } : todo) })),
       toggleTodo: (id) =>
         set((state) => ({ todos: state.todos.map((todo) => (todo.id === id ? { ...todo, done: !todo.done } : todo)) })),
@@ -59,23 +86,24 @@ const useTodoStore = create<TodoStore>()(
       uncheckCompleted: (listId) => set((state) => ({ todos: state.todos.map((todo) => todo.listId === listId && todo.done ? { ...todo, done: false } : todo) })),
       clearAllTodos: () => set({ lists: [], todos: [], selectedListId: 'default' }),
       importTodos: (lists, todos) => {
-        const nextLists = lists.length ? lists : [{ id: 'default', name: 'Minha lista' }];
-        set({ lists: nextLists, todos, selectedListId: nextLists[0].id });
+        const normalized = normalizeTodoData(lists, todos);
+        set({ ...normalized, selectedListId: normalized.lists[0].id });
       }
     }),
     {
       name: 'projekan-todos',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 1,
+      version: 2,
       migrate: (persisted: any) => {
         const todos = Array.isArray(persisted?.todos) ? persisted.todos : [];
+        const lists = Array.isArray(persisted?.lists) ? persisted.lists : [];
+        const normalized = normalizeTodoData(lists, todos);
         return {
           ...persisted,
-          lists: Array.isArray(persisted?.lists) && persisted.lists.length ? persisted.lists : [{ id: 'default', name: 'Minha lista' }],
-          todos: todos.map((todo: TodoItem) => ({ ...todo, listId: todo.listId ?? 'default' })),
-          selectedListId: Array.isArray(persisted?.lists) && persisted.lists.some((list: TodoList) => list.id === persisted?.selectedListId)
+          ...normalized,
+          selectedListId: normalized.lists.some((list: TodoList) => list.id === persisted?.selectedListId)
             ? persisted.selectedListId
-            : (Array.isArray(persisted?.lists) && persisted.lists.length ? persisted.lists[0].id : 'default'),
+            : normalized.lists[0].id,
         };
       },
     }

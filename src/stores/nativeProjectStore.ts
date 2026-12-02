@@ -32,19 +32,56 @@ type Store = {
   projects: Project[];
   hiddenColumns: ProjectStatus[];
   setHiddenColumns: (update: ProjectStatus[] | ((current: ProjectStatus[]) => ProjectStatus[])) => void;
+  showHiddenColumns: boolean;
+  setShowHiddenColumns: (show: boolean) => void;
   addProject: (project: ProjectDraft) => void;
   updateProject: (id: number, updates: Partial<Project>) => void;
   deleteProject: (id: number) => void;
   clearAllProjects: () => void;
   importProjects: (projects: Project[]) => void;
+  assignOwnerName: (previousName: string, nextName: string) => void;
   moveProject: (id: number, status: ProjectStatus) => void;
   moveProjectToPosition: (id: number, status: ProjectStatus, index: number) => void;
 };
+
+function normalizeProjects(projects: Project[]) {
+  const usedProjectIds = new Set<number>();
+  let nextProjectId = projects.reduce((maximum, project) => Number.isFinite(project.id) ? Math.max(maximum, project.id) : maximum, 0);
+  return projects.map((project) => {
+    let id = Number.isFinite(project.id) ? project.id : ++nextProjectId;
+    if (usedProjectIds.has(id)) id = ++nextProjectId;
+    usedProjectIds.add(id);
+    const usedPropertyIds = new Set<string>();
+    const properties = (project.properties ?? []).map((property, propertyIndex) => {
+      const baseId = typeof property.id === 'string' && property.id ? property.id : `property-${propertyIndex}`;
+      let propertyId = baseId;
+      let suffix = 1;
+      while (usedPropertyIds.has(propertyId)) propertyId = `${baseId}-${suffix++}`;
+      usedPropertyIds.add(propertyId);
+      let value = property.value;
+      if (Array.isArray(value)) {
+        const usedReleaseIds = new Set<string>();
+        value = value.map((release, releaseIndex) => {
+          const baseReleaseId = typeof release.id === 'string' && release.id ? release.id : `release-${releaseIndex}`;
+          let releaseId = baseReleaseId;
+          let releaseSuffix = 1;
+          while (usedReleaseIds.has(releaseId)) releaseId = `${baseReleaseId}-${releaseSuffix++}`;
+          usedReleaseIds.add(releaseId);
+          return { ...release, id: releaseId };
+        });
+      }
+      return { ...property, id: propertyId, value };
+    });
+    return { ...project, id, properties };
+  });
+}
 
 const useNativeProjects = create<Store>()(persist((set, get) => ({
   projects: [],
   hiddenColumns: [],
   setHiddenColumns: (update) => set((state) => ({ hiddenColumns: typeof update === "function" ? update(state.hiddenColumns) : update })),
+  showHiddenColumns: true,
+  setShowHiddenColumns: (show) => set({ showHiddenColumns: show }),
   addProject: (project) => {
     const id = Math.max(0, ...get().projects.map((item) => item.id)) + 1;
     const createdAt = Date.now();
@@ -53,7 +90,8 @@ const useNativeProjects = create<Store>()(persist((set, get) => ({
   updateProject: (id, updates) => set((state) => ({ projects: state.projects.map((project) => project.id === id ? { ...project, ...updates, updatedAt: Date.now() } : project) })),
   deleteProject: (id) => set((state) => ({ projects: state.projects.filter((project) => project.id !== id) })),
   clearAllProjects: () => set({ projects: [] }),
-  importProjects: (projects) => set({ projects }),
+  importProjects: (projects) => set({ projects: normalizeProjects(projects) }),
+  assignOwnerName: (previousName, nextName) => set((state) => ({ projects: state.projects.map((project) => project.owner === previousName ? { ...project, owner: nextName, updatedAt: Date.now() } : project) })),
   moveProject: (id, status) => set((state) => ({ projects: state.projects.map((project) => project.id === id ? { ...project, status } : project) })),
   moveProjectToPosition: (id, status, index) => set((state) => {
     const moving = state.projects.find((project) => project.id === id);
@@ -77,14 +115,15 @@ const useNativeProjects = create<Store>()(persist((set, get) => ({
 }), {
   name: "projekan-projects-native",
   storage: createJSONStorage(() => AsyncStorage),
-  version: 6,
+  version: 8,
   migrate: (persisted: any) => {
     const projects: Project[] = Array.isArray(persisted?.projects)
       ? persisted.projects.map(({ isTemplate: _isTemplate, ...project }: Project & { isTemplate?: boolean }) => project)
       : [];
     const validStatuses: ProjectStatus[] = ["unstarted", "progress", "finished", "continuous", "warning", "archived"];
     const hiddenColumns = Array.isArray(persisted?.hiddenColumns) ? persisted.hiddenColumns.filter((status: unknown): status is ProjectStatus => validStatuses.includes(status as ProjectStatus)) : [];
-    return { ...persisted, projects, hiddenColumns };
+    const showHiddenColumns = typeof persisted?.showHiddenColumns === "boolean" ? persisted.showHiddenColumns : true;
+    return { ...persisted, projects: normalizeProjects(projects), hiddenColumns, showHiddenColumns };
   },
 }));
 

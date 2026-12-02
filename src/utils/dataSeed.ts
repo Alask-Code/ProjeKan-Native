@@ -1,7 +1,8 @@
 import type { Project } from "../stores/nativeProjectStore";
 import type { TodoItem, TodoList } from "../stores/todoStore";
+import type { ShoppingItem, ShoppingList } from "../stores/shoppingStore";
 
-export type BackupData = { projects: Project[]; lists: TodoList[]; todos: TodoItem[] };
+export type BackupData = { projects: Project[]; lists: TodoList[]; todos: TodoItem[]; shoppingLists?: ShoppingList[]; shoppingItems?: ShoppingItem[] };
 
 const seedPrefix = "PROJEKAN1-";
 const base64UrlAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -65,7 +66,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function parseBackupData(value: unknown): BackupData {
-  if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.projects) || !Array.isArray(value.lists) || !Array.isArray(value.todos)) {
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2) || !Array.isArray(value.projects) || !Array.isArray(value.lists) || !Array.isArray(value.todos)) {
     throw new Error("Esta seed não contém um backup ProjeKan compatível.");
   }
   const projects = value.projects;
@@ -80,15 +81,21 @@ function parseBackupData(value: unknown): BackupData {
   if (!todos.every((item) => isRecord(item) && typeof item.id === "number" && typeof item.text === "string" && typeof item.listId === "string")) {
     throw new Error("A seed contém uma tarefa inválida.");
   }
+  const shoppingLists = value.shoppingLists;
+  const shoppingItems = value.shoppingItems;
+  if (shoppingLists !== undefined && (!Array.isArray(shoppingLists) || !shoppingLists.every((item) => isRecord(item) && typeof item.id === "string" && typeof item.name === "string"))) throw new Error("A seed contém uma lista de compras inválida.");
+  if (shoppingItems !== undefined && (!Array.isArray(shoppingItems) || !shoppingItems.every((item) => isRecord(item) && typeof item.id === "number" && typeof item.listId === "string" && typeof item.name === "string" && typeof item.price === "number"))) throw new Error("A seed contém um produto inválido.");
   return {
     projects: projects as Project[],
     lists: lists as TodoList[],
     todos: todos as TodoItem[],
+    ...(shoppingLists ? { shoppingLists: shoppingLists as ShoppingList[] } : {}),
+    ...(shoppingItems ? { shoppingItems: shoppingItems as ShoppingItem[] } : {}),
   };
 }
 
 export function createDataSeed(data: BackupData): string {
-  const payload = JSON.stringify({ version: 1, ...data });
+  const payload = JSON.stringify({ version: data.shoppingLists && data.shoppingItems ? 2 : 1, ...data });
   return `${seedPrefix}${encodeBase64Url(utf8Bytes(payload))}`;
 }
 

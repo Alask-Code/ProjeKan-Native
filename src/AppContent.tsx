@@ -8,6 +8,8 @@ import { StatusBar } from 'expo-status-bar';
 import brandMark from './assets/projekan-mark.png';
 import useNativeProjects from './stores/nativeProjectStore';
 import useTodoStore from './stores/todoStore';
+import useShoppingStore from './stores/shoppingStore';
+import useAssigneeStore from './stores/assigneeStore';
 import { createDataSeed, parseDataSeed } from './utils/dataSeed';
 import useThemeStore from './stores/themeStore';
 import { navigation, type Route } from './constants/app';
@@ -15,14 +17,20 @@ import { BoardScreen } from './pages/BoardPage';
 import { OverviewScreen } from './pages/OverviewPage';
 import { BacklogScreen } from './pages/BacklogPage';
 import { TodoScreen } from './pages/TodoPage';
+import { ShoppingScreen } from './pages/ShoppingPage';
+import { AssigneesScreen } from './pages/AssigneesPage';
+import { NotificationsScreen } from './pages/NotificationsPage';
 import { ThemeEditorScreen } from './pages/ThemeEditorPage';
 import { ProjectDetailsModal } from './components/project/ProjectDetailsModal';
 import { ProjectFormModal } from './components/project/ProjectFormModal';
 import { OnboardingModal, ProfilePhotoModal } from './components/profile/ProfileModals';
 import { SettingsModal } from './components/profile/SettingsModal';
+import DataTransferModal from './components/profile/DataTransferModal';
+import AppModalShell from './components/AppModalShell';
+import NavigationDrawer from './components/NavigationDrawer';
 import { AppIcon } from './components/ui';
 import { useAppDialog } from './hooks/useAppDialog';
-import { isDark, fontFamily } from './utils/theme';
+import { fontFamily } from './utils/theme';
 import { useUserProfile } from './hooks/useUserProfile';
 import { useOnboarding } from './hooks/useOnboarding';
 
@@ -30,12 +38,15 @@ export default function AppContent() {
   const [route, setRoute] = useState<Route>('/');
   const [routeHydrated, setRouteHydrated] = useState(false);
   const [themeDraftDirty, setThemeDraftDirty] = useState(false);
+  const [showThemeEditor, setShowThemeEditor] = useState(false);
+  const [showNavigationDrawer, setShowNavigationDrawer] = useState(false);
+  const [dataTransferMode, setDataTransferMode] = useState<'import' | 'export' | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [editingProfilePhoto, setEditingProfilePhoto] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const profile = useUserProfile();
-  const { photo: profilePhoto, name: profileName, saveName: saveProfileName, saveProfile, clearProfile } = profile;
+  const { photo: profilePhoto, background: profileBackground, name: profileName, saveName: saveProfileName, saveProfile, clearProfile } = profile;
   const onboarding = useOnboarding();
   const {
     visible: showOnboarding,
@@ -55,6 +66,7 @@ export default function AppContent() {
     moveProjectToPosition
   } = useNativeProjects();
   const { clearAllTodos, lists, todos, importTodos } = useTodoStore();
+  const { lists: shoppingLists, items: shoppingItems, clearAllShopping, importShopping } = useShoppingStore();
   const { resetSettings: resetTheme, settings: theme } = useThemeStore();
   const { showDialog, dialogModal } = useAppDialog(theme);
   const completeOnboarding = finishOnboarding;
@@ -64,7 +76,10 @@ export default function AppContent() {
       .then((savedRoute) => {
         if (!active) return;
         const validRoute = navigation.some((item) => item.path === savedRoute) || savedRoute === '/theme-editor';
-        if (validRoute) setRoute(savedRoute as Route);
+        if (savedRoute === '/theme-editor') {
+          setRoute('/');
+          setShowThemeEditor(true);
+        } else if (validRoute) setRoute(savedRoute as Route);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -80,17 +95,20 @@ export default function AppContent() {
   const deleteAllSavedData = () => {
     clearAllProjects();
     clearAllTodos();
+    clearAllShopping();
     resetTheme();
     clearProfile();
     setRoute('/');
     setEditingId(null);
     setCreating(false);
     setEditingProfilePhoto(false);
+    setShowThemeEditor(false);
+    setShowNavigationDrawer(false);
+    setDataTransferMode(null);
     restartOnboarding();
   };
   const selectedProject = projects.find((project) => project.id === editingId) ?? null;
-  const currentTitle =
-    route === '/theme-editor' ? 'Tema' : (navigation.find((item) => item.path === route)?.label ?? 'Quadro');
+  const currentTitle = navigation.find((item) => item.path === route)?.label ?? 'Quadro';
   const requestRoute = (nextRoute: Route) => {
     if (route === '/theme-editor' && themeDraftDirty && nextRoute !== route) {
       showDialog({
@@ -112,9 +130,33 @@ export default function AppContent() {
     }
     setRoute(nextRoute);
   };
+  const closeThemeEditor = () => {
+    if (!themeDraftDirty) {
+      setShowThemeEditor(false);
+      return;
+    }
+    showDialog({
+      title: 'Descartar alteracoes?',
+      message: 'Existem alteracoes no tema que ainda nao foram salvas.',
+      actions: [
+        { text: 'Continuar editando', style: 'cancel' },
+        { text: 'Sair sem salvar', style: 'destructive', onPress: () => { setThemeDraftDirty(false); setShowThemeEditor(false); } }
+      ]
+    });
+  };
+  const openFromDrawer = (open: () => void) => {
+    setShowNavigationDrawer(false);
+    setTimeout(open, 180);
+  };
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (route === '/theme-editor' && themeDraftDirty) {
+      if (showNavigationDrawer) {
+        setShowNavigationDrawer(false);
+      } else if (showThemeEditor) {
+        closeThemeEditor();
+      } else if (dataTransferMode !== null) {
+        setDataTransferMode(null);
+      } else if (route === '/theme-editor' && themeDraftDirty) {
         showDialog({
           title: 'Descartar alterações?',
           message: 'Você tem alterações no tema que ainda não foram salvas.',
@@ -145,28 +187,25 @@ export default function AppContent() {
       return true;
     });
     return () => subscription.remove();
-  }, [route, themeDraftDirty, showDialog]);
+  }, [route, themeDraftDirty, showNavigationDrawer, showThemeEditor, dataTransferMode, showDialog]);
   const colorsStyle = { backgroundColor: theme.background };
 
   return (
     <SafeAreaProvider>
       <SafeAreaView className="flex-1" style={colorsStyle} edges={['top', 'left', 'right']}>
-        <StatusBar style={isDark(theme.background) ? 'light' : 'dark'} />
+        <StatusBar style={theme.statusBarStyle} />
         <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View className="flex-1">
             <View
-              className="flex-row items-center justify-between border-b px-4 py-3"
+              className="flex-row items-center border-b px-4 py-3"
               style={{
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
                 borderBottomWidth: theme.borderWidth
               }}
             >
-              <View className="flex-row items-center gap-3">
-                <View className="h-9 w-9 items-center justify-center">
-                  <Image source={brandMark} resizeMode="contain" className="h-9 w-9" />
-                </View>
-                <View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Abrir menu de navegação" accessibilityState={{ expanded: showNavigationDrawer }} onPress={() => setShowNavigationDrawer(true)} className="mr-3 h-10 w-10 shrink-0 items-center justify-center" style={{ backgroundColor: theme.raised, borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}><AppIcon name="menu" size={21} color={theme.primary} /></Pressable>
+              <View className="min-w-0 flex-1">
                   <Text
                     numberOfLines={1}
                     style={{ color: theme.text, fontFamily: fontFamily(theme.font) }}
@@ -181,23 +220,8 @@ export default function AppContent() {
                   >
                     {currentTitle}
                   </Text>
-                </View>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Abrir perfil do usuário"
-                onPress={() => setEditingProfilePhoto(true)}
-                className="h-9 w-9 items-center justify-center overflow-hidden rounded-full"
-                style={{ backgroundColor: theme.raised, borderColor: theme.border, borderWidth: theme.borderWidth }}
-              >
-                {profilePhoto ? (
-                  <Image source={{ uri: profilePhoto }} resizeMode="cover" className="h-full w-full" />
-                ) : (
-                  <Text style={{ color: theme.primary, fontFamily: fontFamily(theme.font) }} className="font-bold">
-                    {profileName.trim().slice(0, 1).toUpperCase() || 'M'}
-                  </Text>
-                )}
-              </Pressable>
+              <Image source={brandMark} resizeMode="contain" className="ml-3 h-9 w-9" />
             </View>
 
             <View className="flex-1">
@@ -216,6 +240,9 @@ export default function AppContent() {
                   theme={theme}
                   onOpenBoard={() => setRoute('/')}
                   onOpen={(id) => setEditingId(id)}
+                  onOpenTasks={() => setRoute('/todo')}
+                  onOpenShopping={() => setRoute('/shopping')}
+                  onOpenAssignees={() => setRoute('/assignees')}
                 />
               ) : null}
               {route === '/backlog' ? (
@@ -227,51 +254,12 @@ export default function AppContent() {
                 />
               ) : null}
               {route === '/todo' ? <TodoScreen theme={theme} /> : null}
-              {route === '/theme-editor' ? (
-                <ThemeEditorScreen theme={theme} onDirtyChange={setThemeDraftDirty} />
-              ) : null}
+              {route === '/shopping' ? <ShoppingScreen theme={theme} showDialog={showDialog} /> : null}
+              {route === '/assignees' ? <AssigneesScreen theme={theme} showDialog={showDialog} onRename={(previousName, nextName) => useNativeProjects.getState().assignOwnerName(previousName, nextName)} onSelfPhotoChange={(photo) => { saveProfile(photo ?? '', profileName || 'Meu perfil', profileBackground ?? ''); useAssigneeStore.getState().setAssigneePhoto('self-alex', photo); }} /> : null}
+              {route === '/notifications' ? <NotificationsScreen theme={theme} onShowDialog={showDialog} /> : null}
             </View>
 
-            <View
-              className="flex-row gap-1 border-t px-2 pb-2 pt-2"
-              style={{ backgroundColor: theme.surface, borderColor: theme.border, borderTopWidth: theme.borderWidth }}
-            >
-              {navigation.map((item) => {
-                const active = route === item.path;
-                return (
-                  <Pressable
-                    key={item.path}
-                    accessibilityRole="tab"
-                    accessibilityLabel={item.label}
-                    accessibilityState={{ selected: active }}
-                    onPress={() => requestRoute(item.path)}
-                    className="min-h-[54px] flex-1 items-center justify-center px-0.5"
-                    style={{
-                      backgroundColor: active ? theme.raised : 'transparent',
-                      borderColor: active ? theme.border : 'transparent',
-                      borderWidth: theme.borderWidth,
-                      borderRadius: theme.borderRadius
-                    }}
-                  >
-                    <View className="h-7 items-center justify-center">
-                      <AppIcon
-                        name={item.icon}
-                        size={22}
-                        color={active ? theme.primary : theme.muted}
-                        strokeWidth={2.1}
-                      />
-                    </View>
-                    <Text
-                      numberOfLines={1}
-                      style={{ color: active ? theme.primary : theme.muted, fontFamily: fontFamily(theme.font) }}
-                      className="mt-0.5 text-[9px] font-bold"
-                    >
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+
           </View>
         </KeyboardAvoidingView>
 
@@ -312,10 +300,28 @@ export default function AppContent() {
             setEditingId(null);
           }}
         />
+        <AppModalShell visible={showThemeEditor} title="Temas" subtitle="Personalize a aparência do ProjeKan" theme={theme} onClose={closeThemeEditor}>
+          {showThemeEditor ? <ThemeEditorScreen theme={theme} onDirtyChange={setThemeDraftDirty} /> : null}
+        </AppModalShell>
+        <NavigationDrawer
+          visible={showNavigationDrawer}
+          route={route}
+          theme={theme}
+          profileName={profileName}
+          profilePhoto={profilePhoto ?? undefined}
+          profileBackground={profileBackground ?? undefined}
+          onClose={() => setShowNavigationDrawer(false)}
+          onNavigate={(nextRoute) => { requestRoute(nextRoute); setShowNavigationDrawer(false); }}
+          onOpenAccount={() => openFromDrawer(() => setEditingProfilePhoto(true))}
+          onOpenSettings={() => openFromDrawer(() => setShowSettings(true))}
+          onOpenTheme={() => openFromDrawer(() => setShowThemeEditor(true))}
+          onOpenDataTransfer={() => openFromDrawer(() => setDataTransferMode('export'))}
+        />
         <ProfilePhotoModal
           visible={editingProfilePhoto}
           value={profilePhoto ?? ''}
           name={profileName}
+          background={profileBackground}
           theme={theme}
           onClose={() => setEditingProfilePhoto(false)}
           onShowTutorial={() => {
@@ -324,15 +330,30 @@ export default function AppContent() {
           }}
           onOpenTheme={() => {
             setEditingProfilePhoto(false);
-            setRoute('/theme-editor');
+            setShowThemeEditor(true);
           }}
           onOpenSettings={() => {
             setEditingProfilePhoto(false);
             setShowSettings(true);
           }}
+          onOpenDataTransfer={() => {
+            setEditingProfilePhoto(false);
+            setDataTransferMode('export');
+          }}
+          onSave={(photo, name, background) => {
+            const nextName = name.trim() || 'Meu perfil';
+            saveProfile(photo, nextName, background);
+            useAssigneeStore.getState().setAssigneePhoto('self-alex', photo || null);
+            setEditingProfilePhoto(false);
+          }}
+        />
+        <DataTransferModal
+          visible={dataTransferMode !== null}
+          seed={createDataSeed({ projects, lists, todos, shoppingLists, shoppingItems })}
+          theme={theme}
+          onClose={() => setDataTransferMode(null)}
           onShowDialog={showDialog}
-          onExportSeed={() => createDataSeed({ projects, lists, todos })}
-          onImportSeed={(seed) => {
+          onImport={(seed) => {
             try {
               const backup = parseDataSeed(seed);
               showDialog({
@@ -345,6 +366,7 @@ export default function AppContent() {
                     onPress: () => {
                       importProjects(backup.projects);
                       importTodos(backup.lists, backup.todos);
+                      if (backup.shoppingLists && backup.shoppingItems) importShopping(backup.shoppingLists, backup.shoppingItems);
                       showDialog({
                         title: 'Importação concluída',
                         message: 'Projetos, listas e tarefas foram restaurados da seed.',
@@ -361,11 +383,6 @@ export default function AppContent() {
                 actions: [{ text: 'Entendi' }]
               });
             }
-          }}
-          onSave={(photo, name) => {
-            const nextName = name.trim() || 'Meu perfil';
-            saveProfile(photo, nextName);
-            setEditingProfilePhoto(false);
           }}
         />
         <SettingsModal
@@ -386,7 +403,6 @@ export default function AppContent() {
               ]
             })
           }
-          onShowDialog={showDialog}
         />
         <OnboardingModal
           visible={showOnboarding}

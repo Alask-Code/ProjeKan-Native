@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Image,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -29,6 +28,16 @@ import { cardStyle, fontFamily, imageSource, inputDynamic, openExternalUrl } fro
 import { DatePickerField, formatDateValue } from '../DatePickerField';
 import useTodoStore from '../../stores/todoStore';
 import { ProjectModalWrapper } from './ProjectModalWrapper';
+import { useUserProfile } from '../../hooks/useUserProfile';
+import useAssigneeStore from '../../stores/assigneeStore';
+
+function createUniqueId(existingIds: string[]) {
+  const base = `${Date.now()}`;
+  let id = base;
+  let suffix = 1;
+  while (existingIds.includes(id)) id = `${base}-${suffix++}`;
+  return id;
+}
 
 export function ProjectHero({ project, theme }: { project: Project; theme: ThemeSettings }) {
   const hasCover = Boolean(project.backgroundImage);
@@ -145,6 +154,8 @@ export function ProjectDetailsModal({
   const [showTaskListMenu, setShowTaskListMenu] = useState(false);
   const taskLists = useTodoStore((state) => state.lists);
   const todos = useTodoStore((state) => state.todos);
+  const profile = useUserProfile();
+  const assignees = useAssigneeStore((state) => state.assignees);
   React.useEffect(() => {
     setAdding(false);
     setConfirmDelete(false);
@@ -159,32 +170,10 @@ export function ProjectDetailsModal({
   };
   return (
     <ProjectModalWrapper visible={!!current} theme={theme} onClose={onClose}>
-      <KeyboardAvoidingView
-        className="flex-1 justify-end bg-black/60"
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <View
-          className="h-[94%] border-t p-5"
-          style={{
-            backgroundColor: theme.background,
-            borderColor: theme.border,
-            borderTopWidth: theme.borderWidth,
-            borderTopLeftRadius: theme.borderRadius,
-            borderTopRightRadius: theme.borderRadius,
-            overflow: 'hidden'
-          }}
-        >
-          <View className="mb-3 h-1 w-10 self-center" style={{ backgroundColor: theme.border }} />
+      <View className="flex-1 p-5" style={{ backgroundColor: theme.background, minHeight: 0 }}>
           <View className="mb-4 flex-row items-center justify-between">
             <View className="flex-1 pr-3">
               <Eyebrow theme={theme}>DETALHES DO PROJETO</Eyebrow>
-              <Text
-                numberOfLines={1}
-                style={{ color: theme.text, fontFamily: fontFamily(theme.font) }}
-                className="mt-1 text-xl font-black"
-              >
-                {current?.name}
-              </Text>
             </View>
             <View className="flex-row gap-2">
               <Action theme={theme} secondary onPress={onEdit}>
@@ -239,13 +228,18 @@ export function ProjectDetailsModal({
                     >
                       {item.label}
                     </Text>
-                    <Text
+                    {item.label === 'Responsável' && current.owner ? <View className="ml-3 min-w-0 flex-1 flex-row items-center justify-end gap-2">
+                      <View className="h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full" style={{ backgroundColor: theme.raised, borderColor: theme.border, borderWidth: theme.borderWidth }}>
+                        {(() => { const selfName = `${profile.name || 'Meu perfil'} (Você)`; const assignee = assignees.find((person) => person.name === current.owner || (person.isSelf && (current.owner === selfName || current.owner === profile.name))); const ownerPhoto = assignee?.photo || (assignee?.isSelf ? profile.photo : null); return ownerPhoto ? <Image source={{ uri: ownerPhoto }} resizeMode="cover" className="h-full w-full" /> : <Text style={{ color: theme.primary, fontFamily: fontFamily(theme.font) }} className="text-[10px] font-bold">{current.owner.trim().slice(0, 1).toUpperCase()}</Text>; })()}
+                      </View>
+                      <Text numberOfLines={1} style={{ color: item.color, fontFamily: fontFamily(theme.font) }} className="min-w-0 flex-1 text-right text-sm font-bold">{item.value}</Text>
+                    </View> : <Text
                       numberOfLines={1}
                       style={{ color: item.color, fontFamily: fontFamily(theme.font) }}
                       className="ml-3 flex-1 text-right text-sm font-bold"
                     >
                       {item.value}
-                    </Text>
+                    </Text>}
                   </View>
                 ))}
                 {current.repositoryUrl?.trim() ? (
@@ -358,9 +352,9 @@ export function ProjectDetailsModal({
                       }}
                     >
                       <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                        {[{ id: '', name: 'Sem lista vinculada' }, ...taskLists].map((list) => (
+                        {[{ id: '', name: 'Sem lista vinculada' }, ...taskLists].map((list, listIndex) => (
                           <Pressable
-                            key={list.id || 'none'}
+                            key={`${list.id || 'none'}-${listIndex}`}
                             accessibilityRole="button"
                             onPress={() => {
                               onUpdate(current.id, { taskListId: list.id || undefined });
@@ -611,7 +605,7 @@ export function ProjectDetailsModal({
                             propertyType === 'checkbox' ? false : propertyType === 'releases' ? [] : '';
                           updateProperties([
                             ...(current.properties ?? []),
-                            { id: `${Date.now()}`, name: propertyName.trim(), type: propertyType, value }
+                            { id: createUniqueId((current.properties ?? []).map((property) => property.id)), name: propertyName.trim(), type: propertyType, value }
                           ]);
                           setPropertyName('');
                           setAdding(false);
@@ -667,8 +661,7 @@ export function ProjectDetailsModal({
               )}
             </ScrollView>
           ) : null}
-        </View>
-      </KeyboardAvoidingView>
+      </View>
     </ProjectModalWrapper>
   );
 }
@@ -939,7 +932,7 @@ export function ReleaseList({
     }
     onChange([
       {
-        id: `${Date.now()}`,
+        id: createUniqueId(releases.map((release) => release.id)),
         version: version.trim(),
         date: date.trim(),
         url: url.trim(),
@@ -972,18 +965,9 @@ export function ReleaseList({
 
       <ProjectModalWrapper theme={theme} visible={visible} onClose={close}>
         <View
-          className="max-h-[86%] border-t p-4"
-          style={{
-            height: '86%',
-            backgroundColor: theme.background,
-            borderColor: theme.border,
-            borderTopWidth: theme.borderWidth,
-            borderTopLeftRadius: theme.borderRadius,
-            borderTopRightRadius: theme.borderRadius,
-            overflow: 'hidden'
-          }}
+          className="flex-1 p-4"
+          style={{ backgroundColor: theme.background, minHeight: 0 }}
         >
-          <View className="mb-3 h-1 w-10 self-center" style={{ backgroundColor: theme.border }} />
           <View className="mb-3 flex-row items-center justify-between">
             <View>
               <Eyebrow theme={theme}>PROPRIEDADE DO PROJETO</Eyebrow>

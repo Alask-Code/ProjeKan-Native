@@ -1,13 +1,16 @@
 import { ProjectStatus, ProjectPropertyType } from "../stores/nativeProjectStore";
 import { ThemeSettings } from "../stores/themeStore";
 
-export type Route = "/" | "/overview" | "/backlog" | "/todo" | "/theme-editor";
+export type Route = "/" | "/overview" | "/backlog" | "/todo" | "/shopping" | "/assignees" | "/notifications" | "/theme-editor";
 
-export const navigation: { path: Route; label: string; icon: "board" | "overview" | "backlog" | "tasks" }[] = [
+export const navigation: { path: Route; label: string; icon: "board" | "overview" | "backlog" | "tasks" | "cart" | "user" | "settings" }[] = [
   { path: "/", label: "Quadro", icon: "board" },
   { path: "/overview", label: "Visão geral", icon: "overview" },
   { path: "/backlog", label: "Backlog", icon: "backlog" },
   { path: "/todo", label: "Tarefas", icon: "tasks" },
+  { path: "/shopping", label: "Compras", icon: "cart" },
+  { path: "/assignees", label: "Responsáveis", icon: "user" },
+  { path: "/notifications", label: "Notificações", icon: "settings" },
 ];
 
 export const columns: { key: ProjectStatus; label: string; color: string }[] = [
@@ -28,7 +31,7 @@ export const colors: { key: keyof ThemeSettings; label: string }[] = [
   { key: "info", label: "Informações" },
 ];
 
-export const fonts = ["monospace", "system-ui, sans-serif", "Arial, sans-serif", "Verdana, sans-serif", "Georgia, serif", '"Courier New", monospace', "Archivo", "Inter", "Rajdhani", "Press Start 2P"];
+export const fonts = ["system-ui, sans-serif", "monospace", "Arial, sans-serif", "Verdana, sans-serif", "Georgia, serif", '"Courier New", monospace', "Inter", "Manrope", "DM Sans", "Nunito Sans", "Lato", "Montserrat", "Archivo", "Rajdhani"];
 
 export const propertyTypes: { key: ProjectPropertyType; label: string }[] = [
   { key: "text", label: "Texto" }, { key: "number", label: "Número" }, { key: "date", label: "Data" },

@@ -75,8 +75,8 @@ export function DatePickerField({ value, onChange, theme, placeholder = "Selecio
               <Text style={{ color: theme.muted, fontFamily: fontFamily(theme.font), letterSpacing: 1 }} className="text-[9px] font-extrabold">DATA DO PROJETO</Text>
               <Text style={{ color: theme.text, fontFamily: fontFamily(theme.font) }} className="mt-1 text-base font-black">Selecionar data</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Ir para hoje" onPress={() => { const date = new Date(); setDraftDate(date); setDisplayedMonth(firstOfMonth(date)); }} className="rounded-lg px-2.5 py-2" style={{ backgroundColor: theme.raised, borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}>
-              <Text style={{ color: theme.primary, fontFamily: fontFamily(theme.font) }} className="text-[9px] font-extrabold">HOJE</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Voltar para a data de hoje" onPress={() => { const date = new Date(); setDraftDate(date); setDisplayedMonth(firstOfMonth(date)); }} className="rounded-lg px-2.5 py-2" style={{ backgroundColor: theme.raised, borderColor: theme.border, borderWidth: theme.borderWidth, borderRadius: theme.borderRadius }}>
+              <Text style={{ color: theme.primary, fontFamily: fontFamily(theme.font) }} className="text-[9px] font-extrabold">Voltar para hoje</Text>
             </Pressable>
           </View>
           <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }} keyboardShouldPersistTaps="handled">
